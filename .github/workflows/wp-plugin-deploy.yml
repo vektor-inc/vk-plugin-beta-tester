@@ -25,13 +25,10 @@ jobs:
                 MYSQL_PASSWORD: wordpress
     steps:
         - uses: actions/checkout@v7
-        - name: Read .node-version
-          run: echo "{NODEVERSION}={$(cat .node-version)}" >> $GITHUB_OUTPUT
-          id: nodenv
         - name: Setup Node.js (.node-version)
           uses: actions/setup-node@v7
           with:
-              node-version: '${{ steps.nodenv.outputs.NODEVERSION }}'
+              node-version-file: '.node-version'
         - name: Cache multiple paths
           uses: actions/cache@v6
           with:
@@ -49,8 +46,8 @@ jobs:
           run: WP_ENV_PHP_VERSION=${{ matrix.php-versions }} WP_ENV_CORE=WordPress/WordPress#${{ matrix.wp-versions }} npm run wp-env start --update
         - name: Check WordPress Version
           run: npm run wp-env run cli wp core version
-        - name: Start Environment
-          run: npx wp-env start && sudo chmod -R 777 ~/wp-env
+        - name: Install Themes
+          run: bash bin/install-theme.sh
         - name: Run PHP Unit Test
           run: npm run phpunit
   tag:
@@ -58,24 +55,23 @@ jobs:
     runs-on: ubuntu-latest
     needs: [php_unit]
     steps:
-        - uses:
-              actions/checkout@master
-              # get the node version from the .node-version file
-        - name: Read .node-version
-          run: echo "##[set-output name=NODEVERSION;]$(cat .node-version)"
-          id: nodenv
-
-        # setup node based on the version from the .node-version file, fetched in the previous step
+        - uses: actions/checkout@master
         - name: Setup Node.js (.node-version)
           uses: actions/setup-node@v7
           with:
-              node-version: '${{ steps.nodenv.outputs.NODEVERSION }}'
+              node-version-file: '.node-version'
         - name: install npm scripts
           run: npm install
         - name: Install Composer Packages
           run: composer install --optimize-autoloader --prefer-dist --no-dev
         - name: Deploy
           run: bash bin/deploy.sh
+        # Stop before publishing: a package without vendor/ causes a fatal error on users' sites.
+        # vendor/ が欠けた配布物を公開すると利用者のサイトが Fatal になるため、公開前に止める
+        - name: Check distribution contains vendor
+          run: |
+              test -f dist/${{ env.plugin_name }}/vendor/autoload.php
+              test -f dist/${{ env.plugin_name }}/vendor/vektor-inc/vk-admin/src/VkAdmin.php
         - name: WordPress Plugin Deploy
           uses: 10up/action-wordpress-plugin-deploy@master
           env:
@@ -88,22 +84,20 @@ jobs:
     needs: [php_unit]
     steps:
         - uses: actions/checkout@v7
-        # get the node version from the .node-version file
-        - name: Read .node-version
-          run: echo "##[set-output name=NODEVERSION;]$(cat .node-version)"
-          id: nodenv
-
-        # setup node based on the version from the .node-version file, fetched in the previous step
         - name: Setup Node.js (.node-version)
           uses: actions/setup-node@v7
           with:
-              node-version: '${{ steps.nodenv.outputs.NODEVERSION }}'
+              node-version-file: '.node-version'
         - name: install npm scripts
           run: npm install
         - name: Install Composer Packages
           run: composer install --optimize-autoloader --prefer-dist --no-dev
         - name: Make Distribution
           run: bash bin/dist.sh
+        - name: Check distribution contains vendor
+          run: |
+              test -f dist/${{ env.plugin_name }}/vendor/autoload.php
+              test -f dist/${{ env.plugin_name }}/vendor/vektor-inc/vk-admin/src/VkAdmin.php
         - name: zip test
           run: test -e dist/${{ env.plugin_name }}.zip
         - name: Create Release

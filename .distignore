@@ -1,0 +1,32 @@
+# Files excluded from the distribution (WordPress.org SVN and the GitHub Release zip).
+# 配布物（WordPress.org の SVN と GitHub Release の zip）に含めないファイル。
+# Do not rename: bin/deploy.sh, bin/dist.sh and 10up/action-wordpress-plugin-deploy read this exact name.
+# bin/deploy.sh・bin/dist.sh・10up/action-wordpress-plugin-deploy がこのファイル名で読むため、改名しないこと。
+# A leading / means the repository root only. Without it, same-named files inside vendor/ are excluded too.
+# 先頭の / はリポジトリ直下だけを指す。外すと vendor/ 内の同名ファイルまで除外される。
+# Never exclude vendor/, the plugin needs it to run.
+# vendor/ は実行に必要なので除外しないこと。
+/.git
+/.github
+/.distignore
+/.gitignore
+/.node-version
+/.phpcs.xml
+/.phpunit.xml
+/.phpunit.result.cache
+/.travis.yml
+/.wp-env.json
+/.wp-env.override.json
+/bin
+/composer.json
+/composer.lock
+/dist
+/docs
+/gulpfile.js
+/node_modules
+/package.json
+/package-lock.json
+/README.md
+/temp
+/tests
+.DS_Store

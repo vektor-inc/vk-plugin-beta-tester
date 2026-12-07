@@ -7,7 +7,7 @@
 		"update": "ncu -u -x '@wordpress/env' && rm -rf node_modules package-lock.json && npm install",
 		"wp-env": "wp-env",
 		"dist": "composer install --no-dev && gulp dist && composer install",
-		"phpunit": "composer install && wp-env run phpunit 'phpunit -c /var/www/html/wp-content/plugins/vk-plugin-beta-tester/.phpunit.xml --testsuite default --verbose'"
+		"phpunit": "composer install && wp-env run tests-cli --env-cwd=wp-content/plugins/vk-plugin-beta-tester -- vendor/bin/phpunit -c .phpunit.xml --testsuite default --verbose"
 	},
 	"repository": {
 		"type": "git",
