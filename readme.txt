@@ -30,6 +30,7 @@ Make sure to make frequent backups while you beta test plugins, and make sure to
 
 == Changelog ==
 
+* [ Bug Fix ] Fixed an issue where stable update notices of plugins were hidden while this plugin was active.
 * [ Security Fix ] Updated the vektor-inc/vk-admin library from 0.3.3 to 0.8.3 to harden the display of externally fetched content in the admin screen.
 
 = 0.2.9 =
