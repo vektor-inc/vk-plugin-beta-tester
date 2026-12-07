@@ -81,50 +81,48 @@ class VK_Plugin_Beta_Tester {
 		return $response;
 	}
 
-	// This is where the magic happens.
+	/**
+	 * Add beta releases to the plugin updates returned by WordPress.org.
+	 * WordPress.org が返したプラグインの更新情報に、ベータ版を反映する。
+	 *
+	 * @param object|array $wpapi_response Updates returned by WordPress.org, keyed by plugin file. / WordPress.org が返した更新情報（キーはプラグインファイル）。
+	 * @return array Updates keyed by plugin file. / 更新情報（キーはプラグインファイル）。
+	 */
 	private function upgradable( $wpapi_response = array() ) {
 
-		$plugins  = get_plugins();
-		$upgrades = array();
-		foreach ( $plugins as $file => $plugin ) {
-			$slug        = $this->get_plugin_slug( $file, $plugin );
-			$text_domain = $plugin['TextDomain'];
+		// Keep every stable update. Building a new list here would hide the updates of other plugins.
+		// 正式版の更新はすべて残す。空の一覧から作り直すと、他のプラグインの更新通知が消える。
+		$upgrades = (array) $wpapi_response;
 
-			if ( ! $slug ) {
+		foreach ( get_plugins() as $file => $plugin ) {
+			$slug = $this->get_plugin_slug( $file, $plugin );
+
+			// Only plugins selected on the setting screen receive beta releases.
+			// ベータ版を反映するのは、設定画面で選んだプラグインだけ。
+			if ( ! $slug || ! $this->is_slug_allowed_beta_notice( $plugin['TextDomain'] ) ) {
 				continue;
 			}
 
-			if ( ! $this->is_slug_allowed_beta_notice( $text_domain ) ) {
+			$versions = $this->versions( $slug );
+			if ( ! $versions || ! $this->version_compare( $versions->latest, $plugin['Version'] ) ) {
+				continue;
+			}
 
-				$this->return_stable($wpapi_response,$file,$upgrades);
-			} else {
+			// Replace the update information with the latest release.
+			// 更新情報を最新のリリースに差し替える。
+			$upgrades[ $file ]                 = new stdClass;
+			$upgrades[ $file ]->slug           = $slug;
+			$upgrades[ $file ]->plugin         = $file;
+			$upgrades[ $file ]->stable_version = $versions->stable;
+			$upgrades[ $file ]->new_version    = $versions->latest;
+			$upgrades[ $file ]->url            = "http://wordpress.org/extend/plugins/$slug/";
+			$upgrades[ $file ]->package        = "http://downloads.wordpress.org/plugin/$slug.{$versions->latest}.zip";
 
-				$versions = $this->versions( $slug );
-				if ( $versions && $this->version_compare( $versions->latest, $plugin['Version'] ) ) {
-					$upgrades[ $file ]                 = new stdClass;
-					$upgrades[ $file ]->slug           = $slug;
-					$upgrades[ $file ]->plugin         = $file;
-					$upgrades[ $file ]->stable_version = $versions->stable;
-					$upgrades[ $file ]->new_version    = $versions->latest;
-					$upgrades[ $file ]->url            = "http://wordpress.org/extend/plugins/$slug/";
-					$upgrades[ $file ]->package        = "http://downloads.wordpress.org/plugin/$slug.{$versions->latest}.zip";
-
-					if ( $this->version_compare( $versions->latest, $upgrades[ $file ]->stable_version ) ) {
-						$upgrades[ $file ]->upgrade_notice = ' <strong>' . __( 'This release is a beta.', 'vk-plugin-beta-tester' ) . '</strong>';
-					}
-				}else{
-
-					$this->return_stable($wpapi_response,$file,$upgrades);
-				}
+			if ( $this->version_compare( $versions->latest, $upgrades[ $file ]->stable_version ) ) {
+				$upgrades[ $file ]->upgrade_notice = ' <strong>' . __( 'This release is a beta.', 'vk-plugin-beta-tester' ) . '</strong>';
 			}
 		}
 		return $upgrades;
-	}
-
-	function return_stable($wpapi_response,$file,$upgrades){
-		if ( isset( $wpapi_response->$file ) ) {
-			return $upgrades[ $file ] = $wpapi_response->$file;
-		}
 	}
 
 	function version_compare( $a, $b ) {
@@ -149,7 +147,21 @@ class VK_Plugin_Beta_Tester {
 		}
 	}
 
+	/**
+	 * Print the beta notice in the update row of the plugins screen.
+	 * プラグイン一覧の更新通知欄に、ベータ版の注意書きを出力する。
+	 *
+	 * @param array  $plugin_data Plugin header data. / プラグインのヘッダー情報。
+	 * @param object $r           Update information. / 更新情報。
+	 * @return void
+	 */
 	function beta_message( $plugin_data, $r ) {
+
+		// Stable updates from WordPress.org have no stable_version, so they must not get the notice.
+		// WordPress.org の正式版の更新には stable_version が無いため、注意書きの対象にしない。
+		if ( ! isset( $r->stable_version ) ) {
+			return;
+		}
 
 		if ( $this->is_slug_allowed_beta_notice( $plugin_data['TextDomain'] ) ) {
 			if ( $this->version_compare( $r->new_version, $r->stable_version ) ) {
