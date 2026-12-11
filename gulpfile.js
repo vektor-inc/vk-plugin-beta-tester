@@ -14,7 +14,8 @@ gulp.task('dist', function() {
 							'./*.txt',
 							'./*.png',
             ],
-            { base: './' }
+            // PNG と .mo の内容を UTF-8 として読み直して破損させない。
+            { base: './', encoding: false }
         )
         .pipe( gulp.dest( 'dist/vk-plugin-beta-tester' ) ); // distディレクトリに出力
 } );
